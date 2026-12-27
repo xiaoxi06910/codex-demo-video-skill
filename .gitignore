@@ -1,0 +1,25 @@
+# Keep generated files and local media out of version control.
+assets/media/
+assets/ui/media/
+work/
+outputs/
+node_modules/
+.cache/
+*.local.*
+.env*
+*.png
+*.webp
+*.jpg
+*.jpeg
+*.gif
+*.mp4
+*.webm
+*.mov
+*.wav
+*.mp3
+*.m4a
+*.zip
+*.log
+*.exe
+.DS_Store
+Thumbs.db
