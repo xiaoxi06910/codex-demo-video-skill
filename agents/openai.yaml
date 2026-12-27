@@ -1,0 +1,4 @@
+interface:
+  display_name: "Codex Demo Video · 演示短片"
+  short_description: "中英文作品演示短片 · Make a demo MP4 in English or Chinese"
+  default_prompt: "用 $codex-demo-video 制作并测试我的作品，配同语言的演示短片。Use $codex-demo-video to build and test my project, then make the demo MP4 in my language."
