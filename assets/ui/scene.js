@@ -105,12 +105,37 @@ for(let i=0;i<108;i++){let f=document.createElement('i'),d=1+rand()*3;f.style.cs
  textBox.id='inputValue';caret.className='caret'
  const placeholder=document.createElement('span')
  const inputCaret=caret.cloneNode(false)
+ // Only localize the template's labels. Prompts, filenames and footage stay intact.
+ const englishLabels={
+   '文件':'File','编辑':'Edit','视图':'View','窗口':'Window','帮助':'Help',
+   '新聊天':'New chat','搜索':'Search','项目':'Projects','插件':'Plugins',
+   '更多':'More','最近的聊天':'Recent chats','设置':'Settings',
+   '此计算机':'This computer','选择项目':'Select project',
+   '创作、学习和探索':'Create, learn, and explore',
+   '构建、调试和发布':'Build, debug, and ship',
+   '选择模型':'Select model','默认':'Default','推荐模型':'Recommended models'
+ }
+ const labels=[]
+ const walker=document.createTreeWalker(host,NodeFilter.SHOW_TEXT)
+ while(walker.nextNode()){
+   const node=walker.currentNode
+   if(Object.hasOwn(englishLabels,node.data))labels.push([node,node.data,englishLabels[node.data]])
+ }
+ let language=''
+ const ui=(zh,en)=>language==='en'?en:zh
+ function localize(lang){
+   if(language===lang)return
+   language=lang
+   document.documentElement.lang=lang
+   document.title=ui('Codex 演示短片','Codex Demo Video')
+   for(const [node,zh,en] of labels)node.data=ui(zh,en)
+ }
  let memo={}
  // Measure once at design resolution, before any CSS camera transform.
  function prepare(prompt,highlight,timing) {
    if(memo.prompt===prompt&&memo.highlight===highlight)return
    const segments=[...split.segment(prompt)]
-   if(!segments.length||segments.length>40)throw new RangeError('请输入 1 到 40 个字的演示文案。')
+   if(!segments.length||segments.length>40)throw new RangeError('请输入 1 到 40 个字的演示文案。 / Use 1–40 characters for the prompt.')
    const begin=highlight?prompt.indexOf(highlight):-1
    const parts=segments.map(({segment,index},j)=>{
      const blue=begin>=0&&index>=begin&&index<begin+highlight.length
@@ -128,13 +153,13 @@ for(let i=0;i<108;i++){let f=document.createElement('i'),d=1+rand()*3;f.style.cs
      textBox.style.fontSize=size+'px'
    }
    const width=textBox.offsetWidth
-   if(width>905)throw new Error('文字过宽，请缩短演示文案。')
+   if(width>905)throw new Error('文字过宽，请缩短演示文案。 / The prompt is too wide. Shorten it.')
    memo={prompt,highlight,parts,width}
  }
  function paintText(time,chat,home) {
    const value={promptShown:'',highlightShown:'',promptComplete:false}
    if(home||time<6.25){
-     placeholder.textContent=chat?'询问 ChatGPT':'描述你想做的事'
+     placeholder.textContent=chat?ui('询问 ChatGPT','Ask ChatGPT'):ui('描述你想做的事','Describe what you want to build')
      caret.style.opacity=home?sat(Math.cos((time-.38)*5.56)*2.8+.64):1
      msg.replaceChildren(caret,placeholder)
    }else{
@@ -182,14 +207,14 @@ for(let i=0;i<108;i++){let f=document.createElement('i'),d=1+rand()*3;f.style.cs
    inputCursor(t,mx,my,vis)
  }
  function localImage(data) {
-   if(typeof data!=='string'||!/^data:image\/(jpeg|png|jpg|webp|avif|gif);base64,/i.test(data))throw new Error('请传入 JPEG、PNG 或 WebP 等本地图像数据。')
+   if(typeof data!=='string'||!/^data:image\/(jpeg|png|jpg|webp|avif|gif);base64,/i.test(data))throw new Error('请传入 JPEG、PNG 或 WebP 等本地图像数据。 / Supply local image data such as JPEG, PNG or WebP.')
    return data
  }
  function menus(t,selected,E) {
    const others=menuItems.filter(label=>label!==selected)
    const previous=selected==='GPT-6.2 Sol'?menuItems[0]:menuItems[1]
    const options=[selected,previous,...others.filter(label=>label!==previous)]
-   const choice=t<6.44?'中':t<6.7?'高':t<7.04?'极高':t<7.5?'Ultra':'持续'
+   const choice=t<6.44?ui('中','Medium'):t<6.7?ui('高','High'):t<7.04?ui('极高','Extra high'):t<7.5?'Ultra':ui('持续','Persistent')
    const current=t<5.3?previous:selected
    S('#model-label').textContent=current
    model.querySelector('em').textContent=choice
@@ -199,8 +224,8 @@ for(let i=0;i<108;i++){let f=document.createElement('i'),d=1+rand()*3;f.style.cs
    const open=E(3.34,3.46)*(1-E(8.77,9.11))
    show(S('#effort'),open)
    S('#effort').style.transform='scale('+(.94+.06*open)+')'
-   S('#effort h2').textContent=t<7.5?choice:'持续  ·  Persistent'
-   S('#selected-model').textContent=t>=7.5?'使用额度消耗更快':current
+   S('#effort h2').textContent=t<7.5?choice:ui('持续  ·  Persistent','Persistent')
+   S('#selected-model').textContent=t>=7.5?ui('使用额度消耗更快','Uses your quota faster'):current
    caption.querySelector('svg').style.display=t>=7.5?'none':''
    const bar=280*(.39+.53*E(6.12,7.13))
    fill.style.width=bar+'px';slider.style.left=bar+'px'
@@ -219,9 +244,10 @@ for(let i=0;i<108;i++){let f=document.createElement('i'),d=1+rand()*3;f.style.cs
    return bar
  }
  window.renderFrame=async function(config={}){
-   const {mode='intro',time=0,wall:source,avatar:image,model:selected='GPT-6.3 Astra',prompt='做个启动动画，让终端亮起来。',highlight='启动动画',attachment='',speed=1.5}=config
+   localize(config.lang==='en'?'en':'zh')
+   const {mode='intro',time=0,wall:source,avatar:image,model:selected='GPT-6.3 Astra',prompt=ui('做个启动动画，让终端亮起来。','Make a terminal startup animation.'),highlight=ui('启动动画','startup animation'),attachment='',speed=1.5}=config
    const home=mode==='home',s=Math.max(0,Number(time)),t=home?12:1.5*s,chat=t<1.87
-   if(!['intro','home'].includes(mode)||!Number.isFinite(s))throw new Error('无效画面或时间')
+   if(!['intro','home'].includes(mode)||!Number.isFinite(s))throw new Error('无效画面或时间 / Invalid frame or time.')
    const E=(a,b)=>smooth((t-a)/(b-a))
    const factor=Math.min(window.innerWidth/1920,window.innerHeight/1080)
    view.style.transform='scale('+factor+')'
@@ -238,9 +264,9 @@ for(let i=0;i<108;i++){let f=document.createElement('i'),d=1+rand()*3;f.style.cs
    host.classList.toggle('home',home)
    S('#brand-name').textContent=chat?'ChatGPT':'Codex'
 
-   S('.title span').textContent=chat?'今天有什么安排？':'我们要构建什么？'
+   S('.title span').textContent=chat?ui('今天有什么安排？','What’s on your mind today?'):ui('我们要构建什么？','What should we build?')
    title.style.opacity=home?1:chat?1-E(.50,.86):E(2.165,2.40)*(1-E(2.73,3.10))
-   approval.childNodes[1].textContent=chat?'工具':'自动批准'
+   approval.childNodes[1].textContent=chat?ui('工具','Tools'):ui('自动批准','Auto-approve')
    const bar=menus(t,String(selected),E)
    const k=home||!attachment?0:E(9.34,9.68)
    S('#attachment-name').textContent=String(attachment).split(/[\\/]/).pop()
@@ -256,11 +282,11 @@ for(let i=0;i<108;i++){let f=document.createElement('i'),d=1+rand()*3;f.style.cs
    world.style.transform='translate('+ox+'px,'+oy+'px) scale('+z+')'
    mouse.style.display=ring.style.display=home?'none':''
    if(!home)cursor(t,z,chat,bar,E)
-   S('#status').textContent='界面演绎　·　'+Number(speed)+'×'
+   S('#status').textContent=ui('界面演绎　·　','Simulation  ·  ')+Number(speed)+'×'
    show(S('#status'),home?0:1-E(11.625,12.12))
    const r=textBox.getBoundingClientRect()
    const textFits=home||s<6.25||(r.left>=0&&r.right<=innerWidth&&r.top>=0&&r.bottom<=innerHeight)
-   if(!textFits)throw new Error('文案超出画面，请缩短文案')
+   if(!textFits)throw new Error('文案超出画面，请缩短文案 / The prompt exceeds the frame. Shorten it.')
    return {mode,time:s,scale:z,zoomBounds:[ox,oy],...val,textFits}
  }
 })()

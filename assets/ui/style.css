@@ -186,7 +186,7 @@ aside{isolation:isolate}
 #pointer{position:absolute;left:0;top:0;z-index:212;transform-origin:0 0;filter:drop-shadow(.5px 1.1px .9px #19223740)}
 #pointer svg{display:block;width:26px;height:38px;overflow:visible;stroke-linejoin:round}
 #feedback{position:absolute;left:0;top:0;z-index:205;overflow:visible;pointer-events:none}
-#attachment{position:absolute;height:40px;right:22px;top:7px;display:flex;align-items:center;gap:9px;padding:3px 10px 3px 4px;background:#ffffffa8;box-shadow:0 1px 5px #19223714;outline:1px solid #66759e37;border-radius:10px;font-size:16px;color:#202c52}
+#attachment{margin-top:-7px;height:40px;display:flex;align-items:center;gap:9px;padding:3px 10px 3px 4px;background:#ffffffa8;box-shadow:0 1px 5px #19223714;outline:1px solid #66759e37;border-radius:10px;font-size:16px;color:#202c52}
 #attachment img{border-radius:7px;width:32px;height:32px}
 #attachment svg{width:17px;height:17px;margin-left:6px}
 #inputValue{display:flex;align-items:center;gap:0px;color:#1a263e;font:500 27px 'Microsoft YaHei UI'}
@@ -210,12 +210,11 @@ body{width:100vw;height:100vh}
 #model-label{max-width:177px}
 #selected-model{max-width:248px}
 #attachment-name{max-width:223px}
-#attachment{width:auto;max-width:300px;right:19px}
+#attachment{width:auto;max-width:300px}
 #attachment img{object-fit:cover}
 #attachment svg,.rowmodel svg{flex:none}
 #attachment-name{font-size:16px}
 #attachment #attachment-name{display:block}
-#attachment{max-width:calc(100% - 380px)}
 #root.home .pet{right:23px}
 #root.home aside{background:linear-gradient(#e8eef62b,#e8eef65e)}
 #root.home :is(.brand, .sidebar-item, .small){text-shadow:none}
@@ -231,3 +230,5 @@ body{width:100vw;height:100vh}
 #root.is-chat #brand-sign img{transform:scale(1.24)}
 #prism-mark{width:30px;height:30px}
 #attachment img[hidden],#prism-mark[hidden],.pet[hidden]{display:none}
+html:lang(en) :is(#inputValue,#status){font-family:"Segoe UI",sans-serif}
+html:lang(en) .tools .model{min-width:251px}
