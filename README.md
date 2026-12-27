@@ -1,10 +1,12 @@
 # Codex Demo Video
 
+**简体中文** · [English](README.en.md)　|　[制作案例](EXAMPLES.md) · [给 AI 的工作说明](SKILL.md#简体中文)
+
 **一句话提需求。前面演示操作，后面展示你的作品。**
 
-只要能说明「做什么、展示哪一步」，就可以让 AI 开始工作。可以是网页里的一个交互、游戏里的一次操作、一段动画，也可以是你已经拍好的素材。没有题材菜单，不用手动写分镜。
+只要能说明「做什么、展示哪一步」，就可以让 AI 开始工作。可以是新做的作品，也可以是你已经拍好的素材。没有题材菜单，不用手动写分镜。
 
-**1080p / 60 fps**　·　**动态壁纸和界面同步缩放**　·　**中文高亮**　·　**本地渲染**
+**1080p / 60 fps**　·　**动态壁纸和界面同步缩放**　·　**中英文界面与文案高亮**　·　**本地渲染**
 
 > 独立制作，和 OpenAI 没有官方隶属关系。片头为界面演绎，模型名和菜单用于叙事。Skill 不操作你的真实账号或 Codex 窗口。
 
@@ -13,13 +15,17 @@
 ```text
 请使用 https://github.com/xiaoxi06910/codex-demo-video-skill
 检查并安装 codex-demo-video，已安装则复用。阅读 SKILL.md，
-准备本地依赖并做一次环境检查。然后按以下需求直接制作并验收：
+准备本地依赖并做一次环境检查。接着按下面的需求直接制作并验收。
+
 做个启动动画，让白龙娘敲醒你。
-前半段保留 Codex 操作风格，后半段展示我给的角色素材做出的动画。
+保留 Codex 操作片头，后面展示启动动画。优先用我附的角色图，
+如果没附图，请直接设计一个原创的白龙娘。
 把可使用的作品和演示 MP4 都交给我。
 ```
 
 **把需求换成你自己的那句话就行。** 没有角色素材时，可描述你想要的原创形象。想直接剪已有视频，也可以把录屏作为附件。私有仓库需要访问权限，或者下载 ZIP 解压后把本地目录交给 AI。不要把账号密码或访问令牌写入提示词。
+
+演示界面默认跟随片头文案切换中英文。想指定语言，直接告诉 AI「演示界面用英文」即可。
 
 这条用法需要能读取文件、生成代码并执行本地命令的 AI，例如 Codex。普通纯聊天界面可以帮你写需求，但不能替你在电脑上渲染视频。
 
@@ -69,7 +75,7 @@ node scripts/render.cjs --check
 node scripts/render.cjs --clean --draft --output demo.mp4 --sheet check.jpg
 ```
 
-最后一行会生成一条短片和一张九格检查图。仓库不包含个人素材，无需另外下载私有壁纸或配乐。
+最后一行会生成一条短片和一张九格检查图。不需要下载私有壁纸或配乐。再次运行时换一个新的输出文件名。
 
 ### 安装到 Codex
 
@@ -79,7 +85,13 @@ node scripts/render.cjs --clean --draft --output demo.mp4 --sheet check.jpg
 $dest = Join-Path $HOME '.agents\skills\codex-demo-video'
 if (Test-Path -LiteralPath $dest) { throw '该技能已经存在，请先检查已有版本' }
 New-Item -ItemType Directory -Path $dest -Force | Out-Null
-Copy-Item -LiteralPath 'SKILL.md','agents','assets','EXAMPLES.md','scripts','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md' -Destination $dest -Recurse
+Copy-Item -LiteralPath 'SKILL.md','EXAMPLES.md','EXAMPLES.en.md','LICENSE','NOTICE','THIRD_PARTY_NOTICES.md' -Destination $dest
+foreach ($dir in 'scripts','agents','assets/ui') {
+    New-Item -ItemType Directory -Path (Join-Path $dest $dir) -Force | Out-Null
+}
+Copy-Item -LiteralPath 'agents/openai.yaml' -Destination (Join-Path $dest 'agents')
+Copy-Item -LiteralPath 'scripts/render.cjs','scripts/runtime.cjs','scripts/smoke.cjs' -Destination (Join-Path $dest 'scripts')
+Copy-Item -LiteralPath 'assets/ui/index.html','assets/ui/scene.js','assets/ui/style.css' -Destination (Join-Path $dest 'assets/ui')
 ```
 
 [Codex 技能目录和调用说明](https://learn.chatgpt.com/docs/build-skills)
@@ -101,13 +113,36 @@ node scripts/render.cjs --scene "我的场景/index.html" --duration 6 --prompt 
 
 以上两行需要你或 AI 先准备相应的本地文件。没有素材时直接运行第 4 节的命令，或试用 `node scripts/render.cjs --clean --text-only --prompt "请给我做一段启动动画。" --output first.mp4`。
 
+### 演示界面语言
+
+默认使用 `--lang auto`。只要 `--prompt` 中含有汉字，界面就用中文。包含拉丁字母且没有汉字时用英文。没有提供文案或无法判断时用中文。用 `--lang zh` 或 `--lang en` 可直接指定中文或英文。
+
+此选项会切换模拟界面的菜单、按钮、提示、角标、模拟首页和内置示例的默认文案。你输入的原文、传入的文件名、已有录像、壁纸和 `--scene` 页面内容均保留原样。制作全英文视频时，请同时准备英文文案和素材。
+
 ### 镜头与声音
 
 - 正片为 1920×1080、60 fps、H.264 MP4。草稿为 960×540、30 fps。
-- 默认操作段以 1.5 倍速播放，约 8 秒。界面与背景同步移动，鼠标落点对齐音效。成果默认全景。
+- 默认操作段以 1.5 倍速播放，约 8 秒。界面与背景同步移动，鼠标落点对齐音效。成果默认全景。用 `--duration` 指定展示时长，超过视频长度时会停在尾帧。用 `--no-home` 可跳过默认样片的首页。
 - 片头文案建议 8–22 字，最多 40 字。高亮词应为句中连续原文。
 - 已有素材的声音默认不带入。需要指定配乐时用 `--music`。使用 `--demo-audio` 时只保留成果素材原声。静音用 `--mute`。
 - `--sheet` 生成九格预览。导出前自动验证帧数、时间戳、音画时长和全片解码。已有文件不会被覆盖。
+
+### 参数速查
+
+| 参数 | 作用 |
+| --- | --- |
+| `--output` / `--sheet` | 指定新的 MP4 文件和可选 JPG 分镜图 |
+| `--prompt` / `--highlight` | 一句话文案及其中需要强调的连续短语 |
+| `--lang` | 演示界面语言，可选 `auto`（默认）、`zh`（中文）或 `en`（英文） |
+| `--speed` / `--duration` | 操作倍速 0.5–3，成果段 0.6–600 秒。更长的素材先分段或剪出重点，过短可用 `--duration 0.6` 定格补足 |
+| `--scene` / `--demo` | 自定义 HTML 场景或已有媒体文件，二选一 |
+| `--attachment` / `--avatar` | 演示附件显示名与缩略图，不在画面里显示文件路径 |
+| `--wallpaper` / `--model` | 界面背景与模型显示名称 |
+| `--home` / `--no-home` | 显示首页或直接停在结果页 |
+| `--text-only` / `--clean` | 沿用默认成果仅换文案，或跳过个人素材 |
+| `--draft` / `--work-dir` | 快速预览，或指定临时文件所在目录 |
+| `--music` / `--demo-audio` / `--mute` | 自选配乐、成果原声或静音，三选一 |
+| `--check` / `--help` | 检查环境，或查看命令行帮助 |
 
 ### 扩展新的题材
 
@@ -124,7 +159,7 @@ window.renderDemo = async ({ progress, time, duration, frame, fps, width, height
 
 ## 6. 验收与隐私
 
-使用 `node scripts/render.cjs --help` 查看所有参数。切换机器时，先运行 `--check`，再运行 `node scripts/smoke.cjs` 验证通用片头、现有素材和自定义场景。手动看一遍九格图，检查字幕、鼠标、边缘和首页衔接。
+使用 `node scripts/render.cjs --help` 查看中英双语参数说明。安装、渲染和常见错误提示也有中英文对照。切换机器时，先运行 `--check`，再运行 `node scripts/smoke.cjs` 检查中英文菜单、鼠标落点、文案高亮、素材衔接、原声同步和防覆盖。导出会移除原素材的章节及附加元数据，画面和声音里的隐私仍需手动核对。手动看一遍九格图，检查字幕、鼠标、边缘和首页衔接。
 
 个人素材仅放在本机的 `assets/media/` 和 `assets/ui/media/`。这两个目录、临时帧、成片和缓存均不纳入版本控制。对外发布视频前，请检查素材的使用范围和录屏中的私人信息。
 

@@ -1,6 +1,16 @@
 # 两条短片是怎样做出来的
 
+**简体中文** · [English](EXAMPLES.en.md)
+
 两个案例都来自实际制作。这里提供可以发给 AI 的需求、镜头设计和验收办法，原始角色图、配乐、壁纸与私有成片不随代码分发。你的成果可以完全不同。
+
+**用 Codex 制作**时，先按[使用说明](https://github.com/xiaoxi06910/codex-demo-video-skill/blob/main/README.md)装好技能，再复制任一案例的需求。片头为界面演绎，可以直接告诉 Codex 使用中文或英文界面。
+
+**手动渲染**时，先准备对应的文件，替换命令中的文件名，在仓库根目录用 PowerShell 执行。每次选用新的输出文件名。画面里的文案最多 40 字，高亮词必须出现在其中。
+
+**界面语言**默认由 `--lang auto` 根据 `--prompt` 判断。文案含汉字时用中文，没有汉字但有拉丁字母时用英文。未提供文案或无法判断时用中文。也可以用 `--lang zh` 指定中文，或用 `--lang en` 指定英文。
+
+语言设置适用于模拟界面的菜单、提示、按钮、角标和模拟首页（`--home auto`）。渲染器会保留你输入的原文，也不会自动翻译你提供的视频、图片、场景、壁纸和真实首页中的文字。
 
 ## 01　让白龙娘住进鼠标里
 
@@ -31,7 +41,7 @@ $codex-demo-video 把自己变成我的鼠标指针吧，这样我走到哪儿�
 node scripts/render.cjs --demo "pointer-result.mp4" --prompt "把自己变成我的鼠标指针吧，这样我走到哪儿，都有你陪着。" --highlight "鼠标指针" --output pointer.mp4 --sheet pointer.jpg
 ```
 
-如果你拿到的是含片头的成片，先只截取成果镜头，避免片头重复。要保留录屏的声音，再加 `--demo-audio`。
+打开 `pointer.jpg` 检查九格图，再播放 `pointer.mp4` 看动作。若拿到的是含片头的成片，先只截取成果镜头，避免片头重复。要保留录屏的声音，再加 `--demo-audio`。
 
 ## 02　给 Codex 做启动动画
 
@@ -58,11 +68,13 @@ $codex-demo-video 做个启动动画，让白龙娘敲醒你。
 | 8–13 秒 | 角色完成动作 | 图标全程完整入镜，动作有起落 |
 | 约 13–15 秒 | 整屏淡入首页 | 不缩圈，不插入黑帧，隐去账号与历史记录 |
 
-已经有动画成片和可展示的首页时：
+准备好动画成片、脱敏首页和壁纸后，运行下面的命令。约 5 秒的动画与上表节奏接近。
 
 ```powershell
 node scripts/render.cjs --demo "splash.mp4" --home "home.png" --wallpaper "background.mp4" --prompt "做个启动动画，让白龙娘敲醒你。" --highlight "启动动画" --output startup.mp4 --sheet startup.jpg
 ```
+
+先看 `startup.jpg` 检查构图，再播放 `startup.mp4` 检查两次敲击和淡入首页的节奏。
 
 没有私人素材时，下面这一条能直接演示**逐帧渲染接口**。它生成简洁的终端启动图形，用来检查安装和镜头衔接。
 
@@ -80,5 +92,4 @@ $codex-demo-video 帮我做[作品和用途]。
 保留[想保留的风格或素材]，交付[作品文件和 MP4，或只要视频]。
 ```
 
-[回到使用说明](README.md)
-
+[回到使用说明](https://github.com/xiaoxi06910/codex-demo-video-skill/blob/main/README.md)
