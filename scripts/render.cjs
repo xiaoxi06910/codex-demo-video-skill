@@ -13,32 +13,45 @@ const mediaFile = name => path.join(assets,'media',name);
 const has = f => Boolean(f && fs.existsSync(f) && fs.statSync(f).isFile());
 const flags = Object.fromEntries([
   'output','demo','scene','prompt','highlight','speed','wallpaper','home','model','attachment',
-  'avatar','music','duration','sheet','work-dir'
+  'avatar','music','duration','sheet','work-dir','lang'
 ].map(key=>[key,{type:'string'}]));
 for(const key of ['text-only','draft','mute','demo-audio','no-home','clean','check','help']) flags[key]={type:'boolean'};
-const usage = [
- 'node scripts/render.cjs --output demo.mp4 [--demo clip.mp4 --prompt "展示动态指针。"]',
- '  --text-only         只换预设片头文案，继续使用默认成果',
- '  --highlight TEXT    高亮文案中的短语，空字符串表示不高亮',
- '  --scene FILE        自己制作的离线 HTML 场景，按帧调用 renderDemo',
- '  --demo FILE         成果视频或静态图片，默认等比完整展示',
- '  --duration SEC      成果持续秒数，超出视频时长将停留在尾帧',
- '  --wallpaper FILE    动态或静态壁纸，使用同一镜头放大全部图层',
- '  --home FILE|auto    在成果后接自选或模拟首页。自选成果默认停在成果页',
- '  --speed NUM         操作段倍速，默认 1.5，范围 0.5 到 3',
- '  --model TEXT        界面演绎中高亮的模型名称',
- '  --avatar FILE       附件缩略图  --attachment TEXT  附件显示名',
- '  --music FILE        指定本地音轨，或 --demo-audio 只保留成果原声，或 --mute',
- '  --sheet FILE.jpg    另存九格预览图',
- '  --draft             快速预览 960×540 30 fps，默认 1920×1080 60 fps',
- '  --clean             不读取个人素材包，使用内置程序绘制示例',
- '  --work-dir DIR      临时目录的上级目录，默认当前目录下的 work',
- '  --check             检查本地渲染环境及素材'
-].join('\n');
+const usage = `Codex Demo Video  ·  演示短片
+node scripts/render.cjs --clean --draft --output demo.mp4
+node scripts/render.cjs --demo clip.mp4 --prompt "Make a startup animation." --highlight "startup animation" --output startup.mp4
+
+参数  /  Options
+  --output FILE.mp4    指定新的 MP4 文件  /  Write to a new MP4 file.
+  --prompt TEXT        单行文案，最多 40 字  /  Set a single line of up to 40 characters.
+  --lang auto|zh|en    界面默认跟随文案，也可指定中文或英文  /  Match the prompt or force Chinese or English UI.
+  --highlight TEXT     标蓝文案中的连续短语  /  Highlight an exact phrase in the prompt.
+  --text-only          只换默认示例的文案  /  Change only the built-in example’s prompt.
+  --demo FILE          展示本地视频或图片  /  Show a local video or image at its original aspect ratio.
+  --scene FILE.html    按帧调用本地页面的 renderDemo  /  Render a local HTML page frame by frame with renderDemo.
+  --duration SEC       成果时长 0.6–600 秒，超过原片时停在尾帧  /  Show the result for 0.6–600 s. Hold the final frame if needed.
+  --wallpaper FILE     使用静态或动态壁纸  /  Move a background image or video with the interface.
+  --home FILE / auto   整屏淡入自选或模拟首页  /  Fade to a supplied home screen or use auto for a simulation.
+  --no-home            停在成果画面  /  End on the result without a home screen.
+  --speed NUM          操作段倍速 0.5–3，默认 1.5  /  Set opening speed, 0.5–3×. Default 1.5×.
+  --model TEXT         演示中显示的模型名  /  Set the model label in the simulation.
+  --attachment TEXT    附件显示名  /  Set the displayed attachment name.
+  --avatar FILE        附件缩略图  /  Use a local attachment thumbnail.
+  --music FILE         使用本地配乐  /  Use a local soundtrack.
+  --demo-audio         只保留成果原声  /  Keep only the source clip’s audio.
+  --mute               关闭声音  /  Export a silent video.
+  --sheet FILE.jpg     保存九格预览  /  Save a nine-frame JPEG contact sheet.
+  --draft              快速预览 960×540 30 fps，默认 1080p 60 fps  /  Preview at 540p 30 fps. Default 1080p 60 fps.
+  --clean              跳过个人预设素材  /  Skip local personal presets.
+  --work-dir DIR       临时文件上级目录，默认为 work  /  Set the parent directory for temporary files. Default work.
+  --check              检查依赖和素材  /  Check the local runtime and media.
+  --help               查看本帮助  /  Show this help.
+
+声音选项三选一。 / Choose at most one of --music, --demo-audio and --mute.
+使用 --scene 或 --demo 指定成果。 / Use either --scene or --demo for a custom result.`;
 
 const number = (v,min,max,key) => {
   const n=Number(v);
-  if(!Number.isFinite(n)||n<min||n>max)throw Error(key+' 需在 '+min+' 到 '+max+' 之间');
+  if(!Number.isFinite(n)||n<min||n>max)throw Error(key+' 有效范围 / Valid range '+min+'–'+max);
   return n;
 };
 function validateFile(v,kind){
@@ -48,15 +61,15 @@ function validateFile(v,kind){
   const still=['.jpg','.jpeg','.png','.webp','.bmp'].includes(ext);
   const movie=['.mp4','.m4v','.mov','.mkv','.webm','.avi','.gif'].includes(ext);
   const audio=['.wav','.flac','.aac','.m4a','.mp3','.opus','.ogg'].includes(ext);
-  if(!has(f))throw Error('文件不存在 '+f);
-  if(!(kind==='music' ? (audio||movie) : (still||movie)))throw Error('不支持这种素材格式 '+ext);
+  if(!has(f))throw Error('文件不存在 / File not found '+f);
+  if(!(kind==='music' ? (audio||movie) : (still||movie)))throw Error('不支持这种素材格式 / Unsupported format '+ext);
   return {f,still};
 }
 function command(ff,args,opts={}){
   const result=spawnSync(ff,['-nostdin','-hide_banner','-loglevel','error','-xerror','-y',...args.map(String)],{
     windowsHide:true,encoding:'utf8',maxBuffer:16*1024*1024,...opts
   });
-  if(result.error||result.status!==0)throw Error(result.error?.message||String(result.stderr).slice(-1200)||'FFmpeg 返回 '+result.status);
+  if(result.error||result.status!==0)throw Error(result.error?.message||String(result.stderr).slice(-1200)||'FFmpeg 返回 / FFmpeg exited with status '+result.status);
   return result.stdout;
 }
 const fileInput = f => ['-protocol_whitelist','file,pipe','-i',f];
@@ -74,22 +87,29 @@ function inputArgs(src,loop=false){
 }
 function outputFile(v,rx){
   const f=path.resolve(v);
-  if(!rx.test(f))throw Error('检查输出扩展名 '+f);
-  if(fs.existsSync(f))throw Error('输出已存在，请换一个文件名：'+f);
+  if(!rx.test(f))throw Error('检查输出扩展名 / Check the output extension '+f);
+  if(fs.existsSync(f))throw Error('输出已存在，请换一个文件名。 / Choose a new name. This file already exists · '+f);
   return f;
 }
 const count=s=>[...new Intl.Segmenter('zh',{granularity:'grapheme'}).segment(s)].length;
+function interfaceLanguage(option='auto',prompt=''){
+  if(option==='zh'||option==='en')return option;
+  if(option!=='auto')throw Error('--lang 仅支持 auto、zh、en。 / Use --lang auto, zh or en.');
+  return !/\p{Script=Han}/u.test(prompt)&&/\p{Script=Latin}/u.test(prompt)?'en':'zh';
+}
 function plan(a,ff){
-  if(!a.output)throw Error('请用 --output 指定新 MP4 文件。');
-  if(a.home&&a['no-home'])throw Error('--home 与 --no-home 不能同时使用');
-  if([a.mute,a.music,a['demo-audio']].filter(Boolean).length>1)throw Error('请选择一种声音模式');
-  if(a.scene&&a.demo)throw Error('成果只需提供 --demo 或 --scene 其中之一。');
+  const lang=interfaceLanguage(a.lang,a.prompt);
+  const english=lang==='en';
+  if(!a.output)throw Error('请用 --output 指定新 MP4 文件。 / Use --output to name a new MP4 file.');
+  if(a.home&&a['no-home'])throw Error('--home 与 --no-home 不能同时使用 / Choose either --home or --no-home.');
+  if([a.mute,a.music,a['demo-audio']].filter(Boolean).length>1)throw Error('请选择一种声音模式 / Choose only one of --music, --demo-audio and --mute.');
+  if(a.scene&&a.demo)throw Error('成果只需提供 --demo 或 --scene 其中之一。 / Choose either --demo or --scene.');
   const scene=a.scene&&path.resolve(a.scene);
-  if(scene&&(!has(scene)||!/[.]html?$/i.test(scene)))throw Error('请给出本地场景 HTML 文件。');
+  if(scene&&(!has(scene)||!/[.]html?$/i.test(scene)))throw Error('请给出本地场景 HTML 文件。 / Provide a local HTML scene.');
   const local=(!a.clean&&has(mediaFile('splash.mp4')));
   const preset=local&&has(mediaFile('preset.json'))?JSON.parse(fs.readFileSync(mediaFile('preset.json'),'utf8')):{};
-  if(a['text-only']&&(a.demo||scene||!a.prompt))throw Error('--text-only 需要新文案，并且不能同时替换成果。');
-  if(a.prompt&&!a['text-only']&&!scene&&!a.demo&&a.prompt!==preset.prompt)throw Error('自定义指令需要对应的成果。先制作或选择成果，再用 --demo 或 --scene 指定它。只改默认台词可用 --text-only。');
+  if(a['text-only']&&(a.demo||scene||!a.prompt))throw Error('--text-only 需要新文案，并且不能同时替换成果。 / Use --text-only with --prompt and omit --demo and --scene.');
+  if(a.prompt&&!a['text-only']&&!scene&&!a.demo&&a.prompt!==preset.prompt)throw Error('自定义指令需要对应的成果。先制作或选择成果，再用 --demo 或 --scene 指定它。只改默认台词可用 --text-only。 / Supply a result with --demo or --scene. To change only the built-in prompt, add --text-only.');
   const original=local&&!a.demo&&!scene;
   const speed=number(a.speed??1.5,.5,3,'--speed');
   const fps=a.draft?30:60, w=a.draft?960:1920,h=w*9/16;
@@ -101,30 +121,33 @@ function plan(a,ff){
   let videoStart=0;
   if(a['demo-audio']&&details.audio){
     // Use one origin for the picture and sound. Preserve delayed audio starts.
-    const probeFrame=spawnSync(ff,['-nostdin','-hide_banner',...fileInput(demo.f),'-an','-vf','showinfo','-frames:v','1','-f','null','-'],{encoding:'utf8',windowsHide:true});
+    const probeFrame=spawnSync(ff,['-nostdin','-hide_banner',...fileInput(demo.f),'-map','0:V:0','-an','-vf','showinfo','-frames:v','1','-f','null','-'],{encoding:'utf8',windowsHide:true});
     const match=probeFrame.stderr?.match(/pts_time:\s*(-?[0-9.]+(?:e[-+]?\d+)?)/i);
-    if(!match||!Number.isFinite(Number(match[1])))throw Error('无法检查素材的首帧时间。');
+    if(!match||!Number.isFinite(Number(match[1])))throw Error('无法检查素材的首帧时间。 / Could not read the first frame timestamp.');
     videoStart=Number(match[1]);
   }
-  if(demo&&!demo.still&&!details.video)throw Error('成果文件没有可用的视频轨。');
-  if(a['demo-audio']&&!details.audio)throw Error('成果素材不含音轨，请移除 --demo-audio。');
-  if(a.duration===undefined&&demo&&!demo.still&&!original&&!details.duration)throw Error('无法获取视频时长，请使用 --duration 指定。');
-  const demoSec=number(a.duration??(original?320/60:details.duration||320/60),.6,600,'成果秒数');
+  if(demo&&!demo.still&&!details.video)throw Error('成果文件没有可用的视频轨。 / The input has no video track.');
+  if(a['demo-audio']&&!details.audio)throw Error('成果素材不含音轨，请移除 --demo-audio。 / The clip has no audio. Remove --demo-audio.');
+  if(a.duration===undefined&&demo&&!demo.still&&!original&&!details.duration)throw Error('无法获取视频时长，请使用 --duration 指定。 / Could not read the clip length. Supply --duration in seconds.');
+  const demoSec=number(a.duration??(original?320/60:details.duration||320/60),.6,600,'--duration');
   const intro=Math.round(12*fps/speed), result=Math.round(demoSec*fps);
   const outro=a['no-home']||(!a.home&&(a.demo||scene))?0:Math.round(2.2*fps);
   const into=Math.round(8*fps/60),exit=outro?Math.round(22*fps/60):0;
   const total=intro+result+outro-exit;
-  const example=original&&preset.prompt?preset.prompt:((scene||demo)?'把我的作品做成一段演示。':'做个启动动画，让终端亮起来。');
+  const example=original?(english?preset.promptEn||'Make a startup animation.':preset.prompt||'做个启动动画。')
+    :(scene||demo)?(english?'Show my project in action.':'把我的作品做成一段演示。')
+    :(english?'Make a terminal startup animation.':'做个启动动画，让终端亮起来。');
   const prompt=(a.prompt??example).trim();
-  const highlight=a.highlight??(prompt.includes('启动动画')?'启动动画':'');
-  if(!prompt||/[\r\n\t]/.test(prompt)||count(prompt)>40)throw Error('文案应为 1 到 40 个字的单行文本。');
-  if(!prompt.includes(highlight))throw Error('高亮词必须在文案中出现。');
+  const highlight=a.highlight??(prompt.match(/启动动画|startup animation/i)?.[0]||'');
+  if(!prompt||/[\r\n\t]/.test(prompt)||count(prompt)>40)throw Error('文案应为 1 到 40 个字的单行文本。 / Use a single line of 1–40 characters.');
+  if(!prompt.includes(highlight))throw Error('高亮词必须在文案中出现。 / The highlighted phrase must match the prompt exactly.');
   const model=(a.model??'GPT-6.3 Astra').trim();
-  const attachment=a.attachment??(avatar?'参考图.png':original?preset.attachment||'':'');
-  if(!model||count(model)>18||/[\r\n\t]/.test(model))throw Error('请提供 1 到 18 字的单行模型名。');
-  if(count(attachment)>24||/[\\/\r\n\t]/.test(attachment))throw Error('请使用不含路径的简短附件名。');
+  const fallback=english?'Reference.png':'参考图.png';
+  const attachment=a.attachment??(avatar?fallback:original?(english?preset.attachmentEn||fallback:preset.attachment||''):'');
+  if(!model||count(model)>18||/[\r\n\t]/.test(model))throw Error('请提供 1 到 18 字的单行模型名。 / Use a single-line model label of 1–18 characters.');
+  if(count(attachment)>24||/[\\/\r\n\t]/.test(attachment))throw Error('请使用不含路径的简短附件名。 / Use up to 24 characters for the attachment name. Omit paths.');
   const out=outputFile(a.output,/\.mp4$/i), sheet=a.sheet&&outputFile(a.sheet,/\.jpe?g$/i);
-  const config={prompt,highlight,model,attachment,speed,defaultAvatar:original&&!a.attachment,timing:original&&prompt===preset.prompt?preset.timing:null,media:!a.clean&&has(path.join(ui,'media/avatar.png'))};
+  const config={lang,prompt,highlight,model,attachment,speed,defaultAvatar:original&&!a.attachment,timing:original&&prompt===preset.prompt?preset.timing:null,media:!a.clean&&has(path.join(ui,'media/avatar.png'))};
   return {a,videoStart,scene,w,h,fps,intro,result,outro,into,exit,total,wall,home,demo,original,avatar,music,config,out,sheet};
 }
 const sec=(n,fps)=>(n/fps).toFixed(8);
@@ -154,7 +177,7 @@ async function draw(env,p,tmp){
   ]});
   try{
     async function offline(dir){
-      const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:1,locale:'zh-CN',serviceWorkers:'block',acceptDownloads:false});
+      const ctx=await browser.newContext({viewport:{width:w,height:h},deviceScaleFactor:1,locale:config.lang==='en'?'en-US':'zh-CN',serviceWorkers:'block',acceptDownloads:false});
       const bound=pathToFileURL(dir+path.sep).href;
       await ctx.route('**/*',r=>r.request().url().startsWith(bound)?r.continue():r.abort());
       await ctx.routeWebSocket(/.*/,socket=>socket.close());
@@ -166,7 +189,7 @@ async function draw(env,p,tmp){
       const check=await sceneCtx.newPage();
       await check.goto(pathToFileURL(p.scene).href);
       if(!await check.evaluate(()=>typeof window.renderDemo==='function'))
-        throw Error('自定义场景应提供 window.renderDemo，详见 SKILL.md。');
+        throw Error('自定义场景应提供 window.renderDemo，详见 SKILL.md。 / Implement window.renderDemo in the scene. See SKILL.md.');
       await check.close();
     }
 
@@ -203,8 +226,8 @@ async function draw(env,p,tmp){
             const plate=document.querySelector('#codex-prism-wallpaper-layer').getBoundingClientRect();
             return {...r,aligned:['x','y','width','height'].every(k=>Math.abs(box[k]-plate[k])<.15)};
           },opts);
-          if(!checks.aligned||!checks.textFits)throw Error('镜头或文字越界，帧 '+i);
-          if(name==='intro'&&opts.time>=7.25&&(!checks.promptComplete||checks.highlightShown!==config.highlight))throw Error('文案或高亮词没有完整显示，请检查高亮词与原句。');
+          if(!checks.aligned||!checks.textFits)throw Error('镜头或文字越界，帧 / Camera or text out of bounds at frame '+i);
+          if(name==='intro'&&opts.time>=7.25&&(!checks.promptComplete||checks.highlightShown!==config.highlight))throw Error('文案或高亮词没有完整显示，请检查高亮词与原句。 / Check the prompt and highlight. The complete text was not visible.');
         }
         const shot=await capture.send('Page.captureScreenshot',{format:'png',optimizeForSpeed:true,fromSurface:true});
         fs.writeFileSync(path.join(tmp,name+i+'.png'),Buffer.from(shot.data,'base64'));
@@ -225,7 +248,7 @@ function compose(ff,p,tmp){
   const args=['-filter_complex_threads',3,'-i',file('intro')];
   args.push(...(p.demo?inputArgs(p.demo):['-i',file('example')]));
   if(outro)args.push(...(p.home?inputArgs(p.home,true):['-i',file('home')]));
-  const norm=(i,n,extra=0)=>'['+i+':v:0]fps='+fps+','+fit(w,h)+',format=yuv420p,'+
+  const norm=(i,n,extra=0)=>'['+i+':V:0]fps='+fps+','+fit(w,h)+',format=yuv420p,'+
     'tpad=stop_mode=clone:stop='+n+',trim=end_frame='+(n+extra)+',settb=AVTB,setpts=PTS-STARTPTS';
   const filters=[
     norm(0,intro,into)+'[head]',norm(1,result)+'[body]',
@@ -234,7 +257,7 @@ function compose(ff,p,tmp){
   if(outro)filters.push(norm(2,outro)+'[home]',
     '[joined][home]xfade=transition=fade:duration='+sec(exit,fps)+':offset='+B+'[display]');
   filters.push((outro?'[display]':'[joined]')+'fps='+fps+',tpad=stop_mode=clone:stop=2,trim=end_frame='+total+',setpts=N/('+fps+'*TB)[out]');
-  command(ff,[...args,'-filter_complex',filters.join(';'),'-map','[out]','-frames:v',total,...encodeOpts(fps),file('visual')]);
+  command(ff,[...args,'-filter_complex',filters.join(';'),'-map','[out]','-map_chapters','-1','-map_metadata','-1','-frames:v',total,...encodeOpts(fps),file('visual')]);
 }
 // Lightweight, locally synthesized interface sounds for custom and media-free runs.
 function soundEffects(p,tmp){
@@ -264,7 +287,7 @@ function soundEffects(p,tmp){
 function mux(ff,p,tmp,dest){
   const {a,total,intro,fps,original,music,config}=p, dur=total/fps;
   const args=['-i',path.join(tmp,'visual.mp4')];
-  const exact=original&&config.speed===1.5&&!a.duration&&!a['no-home']&&has(mediaFile('mix.m4a'));
+  const exact=original&&config.timing?.length===count(config.prompt)&&config.speed===1.5&&!a.duration&&!a['no-home']&&has(mediaFile('mix.m4a'));
   const mixOut=(expr)=>['-filter_complex',expr+'[a]','-map','0:v:0','-map','[a]','-c:v','copy','-c:a','aac','-b:a','224k','-ar',48000,'-ac',2];
   const limit='atrim=duration='+dur.toFixed(7)+',afade=t=out:st='+Math.max(0,dur-.2).toFixed(6)+':d=0.2';
   if(a.mute)args.push('-map','0:v:0','-c:v','copy','-an');
@@ -279,16 +302,17 @@ function mux(ff,p,tmp,dest){
       args.push('-stream_loop','-1',...fileInput(track),...mixOut('[2:a:0]aresample=48000,volume=0.72,atrim=duration='+dur.toFixed(6)+'[m];[m][1:a]amix=inputs=2:duration=longest:normalize=0,alimiter=limit=0.92:latency=1,'+limit));
     }else args.push(...mixOut('[1:a]'+limit));
   }
-  args.push('-t',dur.toFixed(8),'-map_metadata','-1','-metadata','title=Codex 演示短片','-metadata','comment=界面演绎，操作段 '+config.speed+'×','-movflags','+faststart',dest);
+  const english=config.lang==='en';
+  args.push('-t',dur.toFixed(8),'-map_chapters','-1','-map_metadata','-1','-map_metadata:s','-1','-metadata',english?'title=Codex Demo Video':'title=Codex 演示短片','-metadata',(english?'comment=Simulated interface, opening speed ':'comment=界面演绎，操作段 ')+config.speed+'×','-movflags','+faststart',dest);
   command(ff,args);
 }
 function verify(ff,p,out,sheet){
   const crc=command(ff,['-i',out,'-map','0:v:0','-c:v','copy','-f','framecrc','-']);
   const times=crc.split('\n').filter(s=>s.startsWith('0,')).map(s=>Number(s.split(',')[2])).sort((a,b)=>a-b);
   const unit=times[1]-times[0];
-  if(times.length!==p.total||times[0]!==0||unit<=0||times.some((t,i)=>t!==unit*i))throw Error('视频时间戳或帧数异常');
+  if(times.length!==p.total||times[0]!==0||unit<=0||times.some((t,i)=>t!==unit*i))throw Error('视频时间戳或帧数异常 / Unexpected video timestamps or frame count.');
   const metadata=probe(ff,{f:out});
-  if(metadata.audio===!!p.a.mute||Math.abs(metadata.duration-p.total/p.fps)>.05)throw Error('音轨或时长异常');
+  if(metadata.audio===!!p.a.mute||Math.abs(metadata.duration-p.total/p.fps)>.05)throw Error('音轨或时长异常 / Unexpected audio track or duration.');
   command(ff,['-i',out,'-map','0:v:0','-map','0:a?','-f','null','-']);
   if(sheet){
     const list=[.138,.215,.426,.67,.923].map(f=>Math.floor(f*p.intro));
@@ -306,7 +330,7 @@ async function main(){
   if(a.check){
     const browser=await env.chromium.launch({headless:true,executablePath:env.browser});
     await browser.close();
-    console.log('渲染环境可用，'+(has(mediaFile('splash.mp4'))?'本地个人素材可用':'无个人素材，将使用通用示例'));
+    console.log('渲染环境可用 / Ready · '+(has(mediaFile('splash.mp4'))?'本地个人素材可用 / Personal media available':'无个人素材，将使用通用示例 / Using the built-in example'));
     return;
   }
   const p=plan(a,env.ff);
@@ -315,12 +339,12 @@ async function main(){
   const tmp=fs.mkdtempSync(path.join(root,'demo-video-'));
   try{
     const file=path.join(tmp,'demo.mp4'),sheet=p.sheet&&path.join(tmp,'sheet.jpg');
-    console.log('模板 '+p.w+'×'+p.h+' '+p.fps+' fps | '+(p.total/p.fps).toFixed(2)+' 秒');
+    console.log('模板 / Render '+p.w+'×'+p.h+' '+p.fps+' fps | '+(p.total/p.fps).toFixed(2)+' s | lang='+p.config.lang);
     prepareWalls(env.ff,p,tmp);
     await draw(env,p,tmp);
-    console.log('合成前后画面和声音');
+    console.log('合成前后画面和声音 / Combining video and audio');
     compose(env.ff,p,tmp);mux(env.ff,p,tmp,file);
-    console.log('正在核对全部 '+p.total+' 帧');
+    console.log('核对全部帧 / Verifying frames · '+p.total);
     verify(env.ff,p,file,sheet);
     for(const [from,to] of [[file,p.out],[sheet,p.sheet]]){
       if(!to)continue;
@@ -332,4 +356,4 @@ async function main(){
     if(path.dirname(tmp)===root&&path.basename(tmp).startsWith('demo-video-'))fs.rmSync(tmp,{recursive:true,force:true,maxRetries:2});
   }
 }
-main().catch(error=>{console.error('生成失败：'+error.message);process.exitCode=1});
+main().catch(error=>{console.error('生成失败 / Render failed · '+error.message);process.exitCode=1});
